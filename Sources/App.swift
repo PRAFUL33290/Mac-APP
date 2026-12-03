@@ -43,20 +43,48 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
 }
 
 struct ContentView: View {
-    @State private var page: Page? = .clean
+    @State private var page: Page = .clean
 
     var body: some View {
-        NavigationSplitView {
-            List(Page.allCases, selection: $page) { p in
-                Label(p.title, systemImage: p.icon).tag(p)
+        HStack(spacing: 0) {
+            // Menu de gauche : de simples boutons, toujours visibles.
+            VStack(alignment: .leading, spacing: 4) {
+                Label("Mac Nettoyeur", systemImage: "sparkles")
+                    .font(.title3.bold())
+                    .padding(.bottom, 14)
+                ForEach(Page.allCases) { p in
+                    Button {
+                        page = p
+                    } label: {
+                        Label(p.title, systemImage: p.icon)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(page == p ? Color.accentColor.opacity(0.25) : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: 8))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer()
             }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 200)
-        } detail: {
-            switch page ?? .clean {
-            case .clean: CleanView()
-            case .large: LargeFilesView()
-            case .performance: PerformanceView()
+            .padding(16)
+            .frame(width: 210)
+            .frame(maxHeight: .infinity)
+            .background(Color(nsColor: .underPageBackgroundColor))
+
+            Divider()
+
+            // Zone principale : l'écran choisi.
+            Group {
+                switch page {
+                case .clean: CleanView()
+                case .large: LargeFilesView()
+                case .performance: PerformanceView()
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(nsColor: .windowBackgroundColor))
         }
     }
 }
