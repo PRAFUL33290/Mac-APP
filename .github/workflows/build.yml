@@ -37,6 +37,20 @@ jobs:
           codesign --force --deep --sign - "$APP"
           cd build && ditto -c -k --keepParent "Mac Nettoyeur.app" "Mac-Nettoyeur.zip"
 
+      - name: Compiler la version Catalina (macOS 10.15)
+        run: |
+          set -o pipefail
+          APP="build-catalina/Mac Nettoyeur.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          xcrun swiftc -O -swift-version 5 -sdk "$(xcrun --show-sdk-path --sdk macosx)" \
+            -target x86_64-apple-macos10.15 catalina/Sources/*.swift \
+            -o "$APP/Contents/MacOS/MacNettoyeur" 2>&1 | tee build-catalina/log.txt \
+          || { grep -E "error:" build-catalina/log.txt | sed -E 's#^.*/(catalina/Sources/[^:]+):([0-9]+):([0-9]+): error: (.*)$#::error file=\1,line=\2,col=\3::\4#'; exit 1; }
+          cp catalina/Info.plist "$APP/Contents/Info.plist"
+          cp "build/Mac Nettoyeur.app/Contents/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+          codesign --force --deep --sign - "$APP"
+          cd build-catalina && ditto -c -k --keepParent "Mac Nettoyeur.app" "../build/Mac-Nettoyeur-Catalina.zip"
+
       - name: Capture d'écran de contrôle
         continue-on-error: true
         run: |
@@ -44,19 +58,26 @@ jobs:
           sleep 12
           screencapture -x build/apercu.png
           osascript -e 'tell application "Mac Nettoyeur" to quit' || true
+          sleep 3
+          open "build-catalina/Mac Nettoyeur.app"
+          sleep 12
+          screencapture -x build/apercu-catalina.png
+          osascript -e 'tell application "Mac Nettoyeur" to quit' || true
 
       - name: Garder le fichier
         uses: actions/upload-artifact@v4
         with:
           name: Mac-Nettoyeur
-          path: build/Mac-Nettoyeur.zip
+          path: build/*.zip
 
       - name: Publier une version téléchargeable
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           ASSETS="build/Mac-Nettoyeur.zip"
+          [ -f build/Mac-Nettoyeur-Catalina.zip ] && ASSETS="$ASSETS build/Mac-Nettoyeur-Catalina.zip"
           [ -f build/apercu.png ] && ASSETS="$ASSETS build/apercu.png"
+          [ -f build/apercu-catalina.png ] && ASSETS="$ASSETS build/apercu-catalina.png"
           gh release create "build-${{ github.run_number }}" $ASSETS \
             --target "$GITHUB_SHA" \
             --title "Mac Nettoyeur (version ${{ github.run_number }})" \
