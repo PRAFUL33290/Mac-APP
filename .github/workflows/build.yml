@@ -37,6 +37,14 @@ jobs:
           codesign --force --deep --sign - "$APP"
           cd build && ditto -c -k --keepParent "Mac Nettoyeur.app" "Mac-Nettoyeur.zip"
 
+      - name: Capture d'écran de contrôle
+        continue-on-error: true
+        run: |
+          open "build/Mac Nettoyeur.app"
+          sleep 12
+          screencapture -x build/apercu.png
+          osascript -e 'tell application "Mac Nettoyeur" to quit' || true
+
       - name: Garder le fichier
         uses: actions/upload-artifact@v4
         with:
@@ -47,7 +55,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "build-${{ github.run_number }}" build/Mac-Nettoyeur.zip \
+          ASSETS="build/Mac-Nettoyeur.zip"
+          [ -f build/apercu.png ] && ASSETS="$ASSETS build/apercu.png"
+          gh release create "build-${{ github.run_number }}" $ASSETS \
             --target "$GITHUB_SHA" \
             --title "Mac Nettoyeur (version ${{ github.run_number }})" \
             --notes "Téléchargez Mac-Nettoyeur.zip, double-cliquez pour le décompresser, puis glissez l'app dans Applications."
