@@ -1,0 +1,46 @@
+name: Construire l'app
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compiler (Apple Silicon + Intel)
+        run: |
+          set -o pipefail
+          APP="build/Mac Nettoyeur.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          SDK="$(xcrun --show-sdk-path --sdk macosx)"
+          for ARCH in arm64 x86_64; do
+            xcrun swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" \
+              -target "$ARCH-apple-macos13.0" Sources/*.swift \
+              -o "build/MacNettoyeur-$ARCH" 2>&1 | tee "build/log-$ARCH.txt" \
+            || { grep -E "error:" "build/log-$ARCH.txt" | sed -E 's#^.*/(Sources/[^:]+):([0-9]+):([0-9]+): error: (.*)$#::error file=\1,line=\2,col=\3::\4#'; exit 1; }
+          done
+          lipo -create build/MacNettoyeur-arm64 build/MacNettoyeur-x86_64 -output "$APP/Contents/MacOS/MacNettoyeur"
+          cp Info.plist "$APP/Contents/Info.plist"
+          codesign --force --deep --sign - "$APP"
+          cd build && ditto -c -k --keepParent "Mac Nettoyeur.app" "Mac-Nettoyeur.zip"
+
+      - name: Garder le fichier
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mac-Nettoyeur
+          path: build/Mac-Nettoyeur.zip
+
+      - name: Publier une version téléchargeable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" build/Mac-Nettoyeur.zip \
+            --target "$GITHUB_SHA" \
+            --title "Mac Nettoyeur (version ${{ github.run_number }})" \
+            --notes "Téléchargez Mac-Nettoyeur.zip, double-cliquez pour le décompresser, puis glissez l'app dans Applications."
