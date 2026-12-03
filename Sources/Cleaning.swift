@@ -92,6 +92,13 @@ struct ScannedItem: Identifiable, Hashable, Sendable {
     var id: URL { url }
 }
 
+struct CleanSummary: Sendable {
+    var freed: Int64 = 0
+    var failures = 0
+    var movedToBin: Int64 = 0
+    var finderNeeded = false
+}
+
 struct ScanResult: Sendable {
     var items: [ScannedItem] = []
     var size: Int64 = 0
@@ -243,12 +250,14 @@ final class CleanerModel: ObservableObject {
         scanning.insert(category.id)
         // Le calcul des tailles peut être long : on le fait en arrière-plan
         // pour que la fenêtre reste fluide.
-        Task.detached(priority: .userInitiated) {
-            let result = DiskScanner.scan(category)
-            await MainActor.run {
-                self.results[category.id] = result
-                self.scanning.remove(category.id)
-            }
+        Task {
+            // Le calcul se fait en arrière-plan…
+            let result = await Task.detached(priority: .userInitiated) {
+                DiskScanner.scan(category)
+            }.value
+            // …puis le fil principal enregistre le résultat lui-même.
+            self.results[category.id] = result
+            self.scanning.remove(category.id)
         }
     }
 
@@ -257,48 +266,45 @@ final class CleanerModel: ObservableObject {
         let snapshot = results
         isCleaning = true
 
-        Task.detached(priority: .userInitiated) {
-            var freed: Int64 = 0
-            var failures = 0
-            var trashedToBin: Int64 = 0
-            var useFinderForTrash = false
+        Task {
+            // 1. Le travail sur le disque se fait en arrière-plan et renvoie un résumé.
+            let summary = await Task.detached(priority: .userInitiated) { () -> CleanSummary in
+                var total = CleanSummary()
+                for category in toClean {
+                    guard let result = snapshot[category.id] else { continue }
+                    let outcome = DiskScanner.clean(category, items: result.items)
+                    if category.method == .moveToTrash {
+                        total.movedToBin += outcome.freed
+                    } else {
+                        total.freed += outcome.freed
+                        total.failures += outcome.failures
+                    }
+                    if category.method == .emptyTrash && (outcome.failures > 0 || result.denied) {
+                        total.finderNeeded = true
+                    }
+                }
+                return total
+            }.value
 
-            for category in toClean {
-                guard let result = snapshot[category.id] else { continue }
-                let outcome = DiskScanner.clean(category, items: result.items)
-                if category.method == .moveToTrash {
-                    trashedToBin += outcome.freed
-                } else {
-                    freed += outcome.freed
-                    failures += outcome.failures
-                }
-                if category.method == .emptyTrash && (outcome.failures > 0 || result.denied) {
-                    useFinderForTrash = true
-                }
+            // 2. De retour sur le fil principal, on met à jour l'affichage.
+            var lines = ["Espace libéré : \(ByteFormat.string(summary.freed))."]
+            if summary.finderNeeded && summary.movedToBin > 0 {
+                // Sécurité : on ne vide pas la Corbeille juste après y avoir mis vos fichiers.
+                lines.append("La Corbeille n'a pas été vidée, pour vous laisser vérifier les fichiers qui viennent d'y être placés.")
+            } else if summary.finderNeeded {
+                lines.append(self.emptyTrashWithFinder()
+                             ? "La Corbeille a été vidée via le Finder."
+                             : "Impossible de vider la Corbeille automatiquement (autorisez l'app à contrôler le Finder).")
             }
-
-            // Copies figées des résultats, transmises au fil principal (interface).
-            let totalFreed = freed, totalFailures = failures, movedToBin = trashedToBin, finderNeeded = useFinderForTrash
-            await MainActor.run {
-                var lines = ["Espace libéré : \(ByteFormat.string(totalFreed))."]
-                if finderNeeded && movedToBin > 0 {
-                    // Sécurité : on ne vide pas la Corbeille juste après y avoir mis vos fichiers.
-                    lines.append("La Corbeille n'a pas été vidée, pour vous laisser vérifier les fichiers qui viennent d'y être placés.")
-                } else if finderNeeded {
-                    lines.append(self.emptyTrashWithFinder()
-                                 ? "La Corbeille a été vidée via le Finder."
-                                 : "Impossible de vider la Corbeille automatiquement (autorisez l'app à contrôler le Finder).")
-                }
-                if movedToBin > 0 {
-                    lines.append("\(ByteFormat.string(movedToBin)) de fichiers personnels ont été placés dans la Corbeille : vérifiez-la, puis videz-la pour récupérer cet espace.")
-                }
-                if totalFailures > 0 {
-                    lines.append("\(totalFailures) élément(s) protégé(s) par macOS ont été ignorés (c'est normal).")
-                }
-                self.lastReport = lines.joined(separator: "\n\n")
-                self.isCleaning = false
-                self.scanAll()
+            if summary.movedToBin > 0 {
+                lines.append("\(ByteFormat.string(summary.movedToBin)) de fichiers personnels ont été placés dans la Corbeille : vérifiez-la, puis videz-la pour récupérer cet espace.")
             }
+            if summary.failures > 0 {
+                lines.append("\(summary.failures) élément(s) protégé(s) par macOS ont été ignorés (c'est normal).")
+            }
+            self.lastReport = lines.joined(separator: "\n\n")
+            self.isCleaning = false
+            self.scanAll()
         }
     }
 
@@ -334,14 +340,14 @@ final class LargeFilesModel: ObservableObject {
     func scan() {
         scanning = true
         let minSize = Int64(minSizeMB) * 1_000_000
-        Task.detached(priority: .userInitiated) {
-            let found = DiskScanner.findLargeFiles(minSize: minSize)
-            await MainActor.run {
-                self.files = found
-                self.selected = []
-                self.scanning = false
-                self.scanned = true
-            }
+        Task {
+            let found = await Task.detached(priority: .userInitiated) {
+                DiskScanner.findLargeFiles(minSize: minSize)
+            }.value
+            self.files = found
+            self.selected = []
+            self.scanning = false
+            self.scanned = true
         }
     }
 
