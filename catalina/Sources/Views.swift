@@ -245,7 +245,7 @@ struct SmallRoundButton: View {
 // MARK: - Structure principale
 
 enum Page: String, CaseIterable, Identifiable {
-    case clean, large, performance
+    case clean, large, memory, performance
 
     var id: String { rawValue }
 
@@ -253,6 +253,7 @@ enum Page: String, CaseIterable, Identifiable {
         switch self {
         case .clean: return "Nettoyage"
         case .large: return "Gros fichiers"
+        case .memory: return "Mémoire vive"
         case .performance: return "Performance"
         }
     }
@@ -261,6 +262,7 @@ enum Page: String, CaseIterable, Identifiable {
         switch self {
         case .clean: return "✨"
         case .large: return "📁"
+        case .memory: return "🧠"
         case .performance: return "⚡️"
         }
     }
@@ -268,7 +270,8 @@ enum Page: String, CaseIterable, Identifiable {
 
 struct ContentView: View {
     @EnvironmentObject var performance: PerformanceModel
-    @State private var page: Page = .clean
+    // Onglet d'ouverture (option « -startPage memory », utile pour les captures de contrôle).
+    @State private var page: Page = Page(rawValue: UserDefaults.standard.string(forKey: "startPage") ?? "") ?? .clean
 
     var body: some View {
         HStack(spacing: 0) {
@@ -279,6 +282,8 @@ struct ContentView: View {
                     CleanView()
                 } else if page == .large {
                     LargeFilesView()
+                } else if page == .memory {
+                    MemoryView()
                 } else {
                     PerformanceView()
                 }

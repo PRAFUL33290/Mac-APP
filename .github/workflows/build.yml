@@ -63,6 +63,16 @@ jobs:
           sleep 12
           screencapture -x build/apercu-catalina.png
           osascript -e 'tell application "Mac Nettoyeur" to quit' || true
+          sleep 3
+          open "build/Mac Nettoyeur.app" --args -startPage memory
+          sleep 12
+          screencapture -x build/apercu-memoire.png
+          osascript -e 'tell application "Mac Nettoyeur" to quit' || true
+          sleep 3
+          open "build-catalina/Mac Nettoyeur.app" --args -startPage memory
+          sleep 12
+          screencapture -x build/apercu-memoire-catalina.png
+          osascript -e 'tell application "Mac Nettoyeur" to quit' || true
 
       - name: Garder le fichier
         uses: actions/upload-artifact@v4
@@ -78,6 +88,7 @@ jobs:
           [ -f build/Mac-Nettoyeur-Catalina.zip ] && ASSETS="$ASSETS build/Mac-Nettoyeur-Catalina.zip"
           [ -f build/apercu.png ] && ASSETS="$ASSETS build/apercu.png"
           [ -f build/apercu-catalina.png ] && ASSETS="$ASSETS build/apercu-catalina.png"
+          for F in build/apercu-memoire.png build/apercu-memoire-catalina.png; do [ -f "$F" ] && ASSETS="$ASSETS $F"; done
           gh release create "build-${{ github.run_number }}" $ASSETS \
             --target "$GITHUB_SHA" \
             --title "Mac Nettoyeur (version ${{ github.run_number }})" \

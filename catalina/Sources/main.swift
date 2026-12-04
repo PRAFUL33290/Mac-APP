@@ -9,12 +9,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let cleaner = CleanerModel()
     let largeFiles = LargeFilesModel()
     let performance = PerformanceModel()
+    let memory = MemoryModel()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let root = ContentView()
             .environmentObject(cleaner)
             .environmentObject(largeFiles)
             .environmentObject(performance)
+            .environmentObject(memory)
             .frame(minWidth: 900, minHeight: 620)
 
         window = NSWindow(

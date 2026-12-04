@@ -9,6 +9,7 @@ struct MacNettoyeurApp: App {
     @StateObject private var cleaner = CleanerModel()
     @StateObject private var largeFiles = LargeFilesModel()
     @StateObject private var performance = PerformanceModel()
+    @StateObject private var memory = MemoryModel()
 
     var body: some Scene {
         WindowGroup("Mac Nettoyeur") {
@@ -16,6 +17,7 @@ struct MacNettoyeurApp: App {
                 .environmentObject(cleaner)
                 .environmentObject(largeFiles)
                 .environmentObject(performance)
+                .environmentObject(memory)
                 .frame(minWidth: 900, minHeight: 620)
         }
         .windowStyle(.hiddenTitleBar)
@@ -23,7 +25,7 @@ struct MacNettoyeurApp: App {
 }
 
 enum Page: String, CaseIterable, Identifiable, Hashable {
-    case clean, large, performance
+    case clean, large, memory, performance
 
     var id: String { rawValue }
 
@@ -31,6 +33,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .clean: return "Nettoyage"
         case .large: return "Gros fichiers"
+        case .memory: return "Mémoire vive"
         case .performance: return "Performance"
         }
     }
@@ -39,6 +42,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .clean: return "sparkles"
         case .large: return "doc.on.doc.fill"
+        case .memory: return "memorychip"
         case .performance: return "speedometer"
         }
     }
@@ -47,6 +51,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .clean: return Theme.accentA
         case .large: return .orange
+        case .memory: return .purple
         case .performance: return .green
         }
     }
@@ -54,7 +59,8 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
 
 struct ContentView: View {
     @EnvironmentObject var performance: PerformanceModel
-    @State private var page: Page = .clean
+    // Onglet d'ouverture (option « -startPage memory », utile pour les captures de contrôle).
+    @State private var page: Page = Page(rawValue: UserDefaults.standard.string(forKey: "startPage") ?? "") ?? .clean
 
     var body: some View {
         HStack(spacing: 0) {
@@ -64,6 +70,7 @@ struct ContentView: View {
                 switch page {
                 case .clean: CleanView()
                 case .large: LargeFilesView()
+                case .memory: MemoryView()
                 case .performance: PerformanceView()
                 }
             }
