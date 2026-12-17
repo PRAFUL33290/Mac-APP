@@ -240,6 +240,10 @@ final class CleanerModel: ObservableObject {
         results.values.reduce(0) { $0 + $1.size }
     }
 
+    /// File d'attente « une seule chose à la fois » : les catégories sont analysées
+    /// l'une après l'autre, pour ne pas saturer le disque d'un vieux Mac.
+    private let scanQueue = DispatchQueue(label: "local.macnettoyeur.scan", qos: .utility)
+
     func scanAll() {
         for category in categories { scan(category) }
     }
@@ -247,9 +251,7 @@ final class CleanerModel: ObservableObject {
     func scan(_ category: CleanCategory) {
         guard !scanning.contains(category.id) else { return }
         scanning.insert(category.id)
-        // Le calcul des tailles peut être long : on le fait en arrière-plan
-        // pour que la fenêtre reste fluide.
-        DispatchQueue.global(qos: .userInitiated).async {
+        scanQueue.async {
             let result = DiskScanner.scan(category)
             DispatchQueue.main.async {
                 self.results[category.id] = result

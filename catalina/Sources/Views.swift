@@ -421,7 +421,8 @@ struct CleanView: View {
             .padding(.top, 36)
             .padding(.bottom, 28)
         }
-        .onAppear { if self.model.results.isEmpty { self.model.scanAll() } }
+        // Pas d'analyse automatique à l'ouverture : sur un vieux disque, ça fait ramer le Mac.
+        // L'analyse ne démarre que lorsqu'on clique sur « Analyser ».
         .alert(isPresented: Binding(get: { self.model.lastReport != nil },
                                     set: { if !$0 { self.model.lastReport = nil } })) {
             Alert(title: Text("Nettoyage terminé ✨"),
@@ -458,9 +459,15 @@ struct CleanView: View {
                     Button(action: { self.confirm = true }) { Text("✨ Nettoyer") }
                         .buttonStyle(PrimaryButtonStyle())
                         .disabled(isBusy || model.selected.isEmpty || model.results.isEmpty)
-                    Button(action: { self.model.scanAll() }) { Text("↻ Analyser à nouveau") }
-                        .buttonStyle(SecondaryButtonStyle())
-                        .disabled(isBusy)
+                    if model.results.isEmpty {
+                        Button(action: { self.model.scanAll() }) { Text("🔍 Analyser") }
+                            .buttonStyle(PrimaryButtonStyle())
+                            .disabled(isBusy)
+                    } else {
+                        Button(action: { self.model.scanAll() }) { Text("↻ Analyser à nouveau") }
+                            .buttonStyle(SecondaryButtonStyle())
+                            .disabled(isBusy)
+                    }
                 }
                 .padding(.top, 4)
             }
@@ -481,6 +488,7 @@ struct CleanView: View {
     private var statusTitle: String {
         if model.isCleaning { return "Nettoyage en cours…" }
         if !model.scanning.isEmpty { return "Analyse de votre Mac…" }
+        if model.results.isEmpty { return "Prêt à analyser votre Mac" }
         return "\(ByteFormat.string(model.totalFound)) peuvent être libérés"
     }
 }
