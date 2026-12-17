@@ -44,8 +44,37 @@ jobs:
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
           xcrun swiftc -O -swift-version 5 -sdk "$(xcrun --show-sdk-path --sdk macosx)" \
             -target x86_64-apple-macos10.15 catalina/Sources/*.swift \
+            -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
             -o "$APP/Contents/MacOS/MacNettoyeur" 2>&1 | tee build-catalina/log.txt \
           || { grep -E "error:" build-catalina/log.txt | sed -E 's#^.*/(catalina/Sources/[^:]+):([0-9]+):([0-9]+): error: (.*)$#::error file=\1,line=\2,col=\3::\4#'; exit 1; }
+
+          # Catalina n'a pas la bibliothèque Swift « Concurrency » (elle n'est dans macOS qu'à partir de la 12).
+          # SwiftUI en a besoin (MainActor) : on range dans l'app la copie rétro-compatible fournie par Apple.
+          CONC=""
+          for TC in "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain" /Applications/Xcode*.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain; do
+            F="$TC/usr/lib/swift-5.5/macosx/libswift_Concurrency.dylib"
+            if [ -f "$F" ]; then CONC="$F"; break; fi
+          done
+          if [ -z "$CONC" ]; then
+            echo "::error::libswift_Concurrency.dylib (swift-5.5) introuvable : la version Catalina planterait au lancement."
+            find /Applications/Xcode*.app -name 'libswift_Concurrency.dylib' 2>/dev/null || true
+            exit 1
+          fi
+          echo "Bibliothèque de concurrence utilisée : $CONC"
+          mkdir -p "$APP/Contents/Frameworks"
+          cp "$CONC" "$APP/Contents/Frameworks/"
+          lipo -info "$APP/Contents/Frameworks/libswift_Concurrency.dylib"
+          otool -l "$APP/Contents/Frameworks/libswift_Concurrency.dylib" | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX" || true
+
+          # Contrôle : chaque bibliothèque « @rpath » demandée par l'app doit être rangée dans l'app.
+          for LIB in $(otool -L "$APP/Contents/MacOS/MacNettoyeur" | awk '/@rpath\//{sub("@rpath/","",$1); print $1}'); do
+            if [ ! -f "$APP/Contents/Frameworks/$LIB" ]; then
+              echo "::error::$LIB manque dans Contents/Frameworks : l'app planterait sur Catalina."
+              exit 1
+            fi
+          done
+          otool -l "$APP/Contents/MacOS/MacNettoyeur" | grep -A2 LC_RPATH
+
           cp catalina/Info.plist "$APP/Contents/Info.plist"
           cp "build/Mac Nettoyeur.app/Contents/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
           codesign --force --deep --sign - "$APP"
