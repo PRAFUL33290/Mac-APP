@@ -15,9 +15,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0</string>
+    <string>1.1</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>2</string>
     <key>CFBundleDevelopmentRegion</key>
     <string>fr</string>
     <key>LSMinimumSystemVersion</key>
@@ -27,7 +27,7 @@
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Mac Nettoyeur demande au Finder de vider la Corbeille.</string>
+    <string>Mac Nettoyeur demande au Finder de vider la Corbeille ou de redémarrer le Mac.</string>
     <key>NSDesktopFolderUsageDescription</key>
     <string>Pour trouver les gros fichiers sur votre Bureau.</string>
     <key>NSDocumentsFolderUsageDescription</key>
