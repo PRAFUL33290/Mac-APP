@@ -35,11 +35,11 @@ Sans ça, l'app fonctionne quand même : elle affiche « Taille inconnue » et v
 
 ### Redémarrer sans rouvrir les anciennes fenêtres
 
-Dans **Performance → Dernier redémarrage** :
+Dans l'écran **Performance** :
 - **L'interrupteur** « Ne pas rouvrir les anciennes fenêtres » change le réglage de macOS, pour vos redémarrages habituels (menu Pomme). Désactivez-le pour revenir au comportement d'origine.
 - **Le bouton** « Tout fermer et redémarrer… » ferme d'abord toutes les apps, puis redémarre. C'est la méthode la plus sûre : il ne reste rien à rouvrir. Si un document n'est pas enregistré, le redémarrage est annulé.
 
-Les apps choisies dans *Réglages Système → Général → Ouverture* se lancent toujours : c'est une liste séparée.
+Les apps choisies dans *Réglages Système → Général → Ouverture* (sous Catalina : *Préférences Système → Utilisateurs et groupes → Ouverture*) se lancent toujours : c'est une liste séparée.
 
 ## Ce que l'app ne fait volontairement PAS
 - Toucher aux fichiers système (protégés par macOS, et inutile).

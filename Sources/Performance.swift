@@ -96,13 +96,13 @@ final class PerformanceModel: ObservableObject {
     func refresh() {
         guard !refreshing else { return }
         refreshing = true
-        Task.detached(priority: .utility) {
-            let snap = SystemInfo.snapshot()
-            await MainActor.run {
-                self.snapshot = snap
-                self.loaded = true
-                self.refreshing = false
-            }
+        Task {
+            let snap = await Task.detached(priority: .utility) {
+                SystemInfo.snapshot()
+            }.value
+            self.snapshot = snap
+            self.loaded = true
+            self.refreshing = false
         }
     }
 

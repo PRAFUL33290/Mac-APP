@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 import AppKit
 
 /// Réglage macOS « Rouvrir les fenêtres lors de la prochaine session ».
@@ -25,7 +25,6 @@ enum ReopenWindowsSetting {
     }
 }
 
-@MainActor
 final class RestartModel: ObservableObject {
     @Published private(set) var reopenDisabled = ReopenWindowsSetting.isDisabled
     @Published private(set) var isRestarting = false
@@ -48,36 +47,80 @@ final class RestartModel: ObservableObject {
     func restartCleanly() {
         guard !isRestarting else { return }
         isRestarting = true
-        Task {
-            defer { isRestarting = false }
-            openApps().forEach { $0.terminate() }
+        openApps().forEach { $0.terminate() }
+        waitThenRestart(until: Date().addingTimeInterval(30))
+    }
 
-            let deadline = Date().addingTimeInterval(30)
-            while !openApps().isEmpty && Date() < deadline {
-                try? await Task.sleep(nanoseconds: 500_000_000)
-            }
+    private func waitThenRestart(until deadline: Date) {
+        let remaining = openApps()
+        if remaining.isEmpty {
+            restartWithFinder()
+        } else if Date() < deadline {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.waitThenRestart(until: deadline) }
+        } else {
+            isRestarting = false
+            let names = remaining.map { $0.localizedName ?? "App" }.joined(separator: ", ")
+            message = "Redémarrage annulé. Ces apps sont encore ouvertes, sans doute pour un travail à enregistrer : \(names).\n\nFermez-les, puis réessayez."
+        }
+    }
 
-            let remaining = openApps().compactMap(\.localizedName)
-            guard remaining.isEmpty else {
-                message = "Redémarrage annulé. Ces apps sont encore ouvertes, sans doute pour un travail à enregistrer : \(remaining.joined(separator: ", ")). Fermez-les, puis réessayez."
-                return
-            }
-
-            var error: NSDictionary?
-            NSAppleScript(source: "tell application \"Finder\" to restart")?.executeAndReturnError(&error)
-            if error != nil {
-                message = "macOS n'a pas autorisé le redémarrage. Vos apps sont fermées : utilisez le menu Pomme → Redémarrer, ou autorisez Mac Nettoyeur à contrôler le Finder dans Réglages Système → Confidentialité et sécurité → Automatisation."
-            }
+    private func restartWithFinder() {
+        var error: NSDictionary?
+        NSAppleScript(source: "tell application \"Finder\" to restart")?.executeAndReturnError(&error)
+        isRestarting = false
+        if error != nil {
+            message = "macOS n'a pas autorisé le redémarrage. Vos apps sont fermées : vous pouvez redémarrer avec le menu Pomme.\n\nPour la prochaine fois, autorisez Mac Nettoyeur à contrôler le Finder dans les réglages de confidentialité de macOS, rubrique « Automatisation »."
         }
     }
 
     /// Apps visibles dans le Dock, sauf le Finder (toujours ouvert) et Mac Nettoyeur.
     private func openApps() -> [NSRunningApplication] {
-        NSWorkspace.shared.runningApplications.filter {
+        let me = ProcessInfo.processInfo.processIdentifier
+        return NSWorkspace.shared.runningApplications.filter {
             $0.activationPolicy == .regular
                 && !$0.isTerminated
                 && $0.bundleIdentifier != "com.apple.finder"
-                && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier
+                && $0.processIdentifier != me
+        }
+    }
+}
+
+/// Carte « Redémarrer sans rouvrir les fenêtres » de l'écran Performance.
+struct RestartCard: View {
+    @EnvironmentObject var model: RestartModel
+    @State private var confirm = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Redémarrer sans rouvrir les fenêtres 🔄").font(.headline)
+            Toggle(isOn: Binding(get: { self.model.reopenDisabled },
+                                 set: { self.model.setReopenDisabled($0) })) {
+                Text("Ne pas rouvrir les anciennes fenêtres après un redémarrage")
+            }
+            Text("Si la case « Rouvrir les fenêtres » est quand même cochée au moment de redémarrer, décochez-la : c'est elle qui décide.")
+                .font(.system(size: 12))
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(action: { self.confirm = true }) {
+                Text(model.isRestarting ? "Fermeture des apps…" : "Tout fermer et redémarrer…")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(model.isRestarting)
+            .alert(isPresented: $confirm) {
+                Alert(title: Text("Fermer toutes les apps et redémarrer ?"),
+                      message: Text("Les apps sont fermées normalement : si un document n'est pas enregistré, l'app vous le demande et le redémarrage attend."),
+                      primaryButton: .default(Text("Redémarrer")) { self.model.restartCleanly() },
+                      secondaryButton: .cancel(Text("Annuler")))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: 18)
+        .onAppear { self.model.refresh() }
+        .alert(isPresented: Binding(get: { self.model.message != nil },
+                                    set: { if !$0 { self.model.message = nil } })) {
+            Alert(title: Text("Redémarrage"),
+                  message: Text(model.message ?? ""),
+                  dismissButton: .default(Text("OK")))
         }
     }
 }

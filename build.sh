@@ -24,6 +24,16 @@ xcrun swiftc -O -swift-version 5 -parse-as-library \
 
 cp Info.plist "$APP/Contents/Info.plist"
 
+echo "🎨 Icône…"
+ICONSET="build/AppIcon.iconset"
+mkdir -p "$ICONSET"
+for SZ in 16 32 128 256 512; do
+  sips -z $SZ $SZ Icon/icon-1024.png --out "$ICONSET/icon_${SZ}x${SZ}.png" >/dev/null
+  sips -z $((SZ*2)) $((SZ*2)) Icon/icon-1024.png --out "$ICONSET/icon_${SZ}x${SZ}@2x.png" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+
+
 echo "✍️  Signature locale…"
 codesign --force --deep --sign - "$APP"
 
