@@ -284,6 +284,8 @@ struct Card<Content: View>: View {
 
 struct PerformanceView: View {
     @EnvironmentObject var model: PerformanceModel
+    @EnvironmentObject var restart: RestartModel
+    @State private var confirmRestart = false
     private let timer = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -304,8 +306,21 @@ struct PerformanceView: View {
             }
             .padding(20)
         }
-        .onAppear { model.refresh() }
-        .onReceive(timer) { _ in model.refresh() }
+        .onAppear { model.refresh(); restart.refresh() }
+        .onReceive(timer) { _ in model.refresh(); restart.refresh() }
+        .confirmationDialog("Fermer toutes les apps et redémarrer ?", isPresented: $confirmRestart) {
+            Button("Redémarrer") { restart.restartCleanly() }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text("Les apps sont fermées normalement : si un document n'est pas enregistré, l'app vous le demande et le redémarrage attend.")
+        }
+        .alert("Redémarrage",
+               isPresented: Binding(get: { restart.message != nil },
+                                    set: { if !$0 { restart.message = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(restart.message ?? "")
+        }
     }
 
     private var diskCard: some View {
@@ -358,6 +373,22 @@ struct PerformanceView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Toggle("Ne pas rouvrir les anciennes fenêtres après un redémarrage",
+                   isOn: Binding(get: { restart.reopenDisabled },
+                                 set: { restart.setReopenDisabled($0) }))
+            Text("Si macOS affiche quand même la case « Rouvrir les fenêtres » au moment de redémarrer, décochez-la : elle est prioritaire.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("Tout fermer et redémarrer…") { confirmRestart = true }
+                    .disabled(restart.isRestarting)
+                if restart.isRestarting {
+                    ProgressView().controlSize(.small)
+                    Text("Fermeture des apps…").font(.callout).foregroundStyle(.secondary)
+                }
             }
         }
     }

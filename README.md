@@ -31,7 +31,15 @@ Sans ça, l'app fonctionne quand même : elle affiche « Taille inconnue » et v
 |---|---|
 | **Nettoyage** | Caches, journaux, fichiers de développement (supprimés, ils se recréent seuls), vieux téléchargements et sauvegardes iPhone (mis à la Corbeille), vider la Corbeille. |
 | **Gros fichiers** | Liste les plus gros fichiers de votre dossier personnel. Vous choisissez, ils vont dans la Corbeille. |
-| **Performance** | Espace disque, mémoire et swap, durée depuis le dernier redémarrage, apps les plus gourmandes (avec bouton Quitter). |
+| **Performance** | Espace disque, mémoire et swap, durée depuis le dernier redémarrage, apps les plus gourmandes (avec bouton Quitter), redémarrage sans rouvrir les anciennes fenêtres. |
+
+### Redémarrer sans rouvrir les anciennes fenêtres
+
+Dans **Performance → Dernier redémarrage** :
+- **L'interrupteur** « Ne pas rouvrir les anciennes fenêtres » change le réglage de macOS, pour vos redémarrages habituels (menu Pomme). Désactivez-le pour revenir au comportement d'origine.
+- **Le bouton** « Tout fermer et redémarrer… » ferme d'abord toutes les apps, puis redémarre. C'est la méthode la plus sûre : il ne reste rien à rouvrir. Si un document n'est pas enregistré, le redémarrage est annulé.
+
+Les apps choisies dans *Réglages Système → Général → Ouverture* se lancent toujours : c'est une liste séparée.
 
 ## Ce que l'app ne fait volontairement PAS
 - Toucher aux fichiers système (protégés par macOS, et inutile).

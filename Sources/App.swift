@@ -1,13 +1,14 @@
 import SwiftUI
 
 // Point d'entrée de l'application.
-// Les trois "modèles" (cerveaux de chaque écran) sont créés une seule fois ici
+// Les "modèles" (cerveaux de chaque écran) sont créés une seule fois ici
 // pour que leurs résultats soient conservés quand on change d'onglet.
 @main
 struct MacNettoyeurApp: App {
     @StateObject private var cleaner = CleanerModel()
     @StateObject private var largeFiles = LargeFilesModel()
     @StateObject private var performance = PerformanceModel()
+    @StateObject private var restart = RestartModel()
 
     var body: some Scene {
         WindowGroup("Mac Nettoyeur") {
@@ -15,7 +16,10 @@ struct MacNettoyeurApp: App {
                 .environmentObject(cleaner)
                 .environmentObject(largeFiles)
                 .environmentObject(performance)
+                .environmentObject(restart)
                 .frame(minWidth: 860, minHeight: 580)
+                // Mac Nettoyeur ne se rouvre pas non plus tout seul après un redémarrage.
+                .onAppear { NSApplication.shared.disableRelaunchOnLogin() }
         }
     }
 }
