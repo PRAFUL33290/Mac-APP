@@ -12,6 +12,7 @@ struct MacNettoyeurApp: App {
     @StateObject private var memory = MemoryModel()
     @StateObject private var restart = RestartModel()
     @StateObject private var chrome = ChromeModel()
+    @StateObject private var startup = StartupModel()
 
     var body: some Scene {
         WindowGroup("Mac Nettoyeur") {
@@ -22,6 +23,7 @@ struct MacNettoyeurApp: App {
                 .environmentObject(memory)
                 .environmentObject(restart)
                 .environmentObject(chrome)
+                .environmentObject(startup)
                 .frame(minWidth: 900, minHeight: 620)
                 // Mac Nettoyeur ne se rouvre pas non plus tout seul après un redémarrage.
                 .onAppear { NSApplication.shared.disableRelaunchOnLogin() }
@@ -31,7 +33,7 @@ struct MacNettoyeurApp: App {
 }
 
 enum Page: String, CaseIterable, Identifiable, Hashable {
-    case clean, large, memory, performance
+    case clean, large, memory, startup, performance
 
     var id: String { rawValue }
 
@@ -40,6 +42,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .clean: return "Nettoyage"
         case .large: return "Gros fichiers"
         case .memory: return "Mémoire vive"
+        case .startup: return "Démarrage"
         case .performance: return "Performance"
         }
     }
@@ -49,6 +52,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .clean: return "sparkles"
         case .large: return "doc.on.doc.fill"
         case .memory: return "memorychip"
+        case .startup: return "power"
         case .performance: return "speedometer"
         }
     }
@@ -58,6 +62,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .clean: return Theme.accentA
         case .large: return .orange
         case .memory: return .purple
+        case .startup: return .pink
         case .performance: return .green
         }
     }
@@ -77,6 +82,7 @@ struct ContentView: View {
                 case .clean: CleanView()
                 case .large: LargeFilesView()
                 case .memory: MemoryView()
+                case .startup: StartupView()
                 case .performance: PerformanceView()
                 }
             }

@@ -112,6 +112,25 @@ jobs:
           sleep 12
           screencapture -x build/apercu-performance-catalina.png
           osascript -e 'tell application "Mac Nettoyeur" to quit' || true
+          sleep 3
+          # Deux faux programmes pour l'écran Démarrage : l'un actif, l'autre désactivé.
+          for NAME in actif desactive; do
+            sudo defaults write "/Library/LaunchDaemons/com.exemple.$NAME.plist" Label "com.exemple.$NAME"
+            sudo defaults write "/Library/LaunchDaemons/com.exemple.$NAME.plist" Program "/Library/Exemple/$NAME"
+            sudo chmod 644 "/Library/LaunchDaemons/com.exemple.$NAME.plist"
+          done
+          sudo launchctl disable system/com.exemple.desactive
+          launchctl print-disabled system | grep exemple || true
+          diskutil info -plist / | grep -A1 -E "SolidState|SMARTStatus|APFSPhysicalStore" || true
+          open "build/Mac Nettoyeur.app" --args -startPage startup
+          sleep 12
+          screencapture -x build/apercu-demarrage.png
+          osascript -e 'tell application "Mac Nettoyeur" to quit' || true
+          sleep 3
+          open "build-catalina/Mac Nettoyeur.app" --args -startPage startup
+          sleep 12
+          screencapture -x build/apercu-demarrage-catalina.png
+          osascript -e 'tell application "Mac Nettoyeur" to quit' || true
 
       - name: Garder le fichier
         uses: actions/upload-artifact@v4
@@ -127,7 +146,7 @@ jobs:
           [ -f build/Mac-Nettoyeur-Catalina.zip ] && ASSETS="$ASSETS build/Mac-Nettoyeur-Catalina.zip"
           [ -f build/apercu.png ] && ASSETS="$ASSETS build/apercu.png"
           [ -f build/apercu-catalina.png ] && ASSETS="$ASSETS build/apercu-catalina.png"
-          for F in build/apercu-memoire.png build/apercu-memoire-catalina.png build/apercu-performance.png build/apercu-performance-catalina.png; do [ -f "$F" ] && ASSETS="$ASSETS $F"; done
+          for F in build/apercu-memoire.png build/apercu-memoire-catalina.png build/apercu-performance.png build/apercu-performance-catalina.png build/apercu-demarrage.png build/apercu-demarrage-catalina.png; do [ -f "$F" ] && ASSETS="$ASSETS $F"; done
           gh release create "build-${{ github.run_number }}" $ASSETS \
             --target "$GITHUB_SHA" \
             --title "Mac Nettoyeur (version ${{ github.run_number }})" \
