@@ -11,6 +11,7 @@ struct MacNettoyeurApp: App {
     @StateObject private var performance = PerformanceModel()
     @StateObject private var memory = MemoryModel()
     @StateObject private var restart = RestartModel()
+    @StateObject private var chrome = ChromeModel()
 
     var body: some Scene {
         WindowGroup("Mac Nettoyeur") {
@@ -20,6 +21,7 @@ struct MacNettoyeurApp: App {
                 .environmentObject(performance)
                 .environmentObject(memory)
                 .environmentObject(restart)
+                .environmentObject(chrome)
                 .frame(minWidth: 900, minHeight: 620)
                 // Mac Nettoyeur ne se rouvre pas non plus tout seul après un redémarrage.
                 .onAppear { NSApplication.shared.disableRelaunchOnLogin() }

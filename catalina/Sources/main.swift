@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let performance = PerformanceModel()
     let memory = MemoryModel()
     let restart = RestartModel()
+    let chrome = ChromeModel()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Mac Nettoyeur ne se rouvre pas non plus tout seul après un redémarrage.
@@ -22,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .environmentObject(performance)
             .environmentObject(memory)
             .environmentObject(restart)
+            .environmentObject(chrome)
             .frame(minWidth: 900, minHeight: 620)
 
         window = NSWindow(

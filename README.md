@@ -41,6 +41,10 @@ Dans l'écran **Performance** :
 
 Les apps choisies dans *Réglages Système → Général → Ouverture* (sous Catalina : *Préférences Système → Utilisateurs et groupes → Ouverture*) se lancent toujours : c'est une liste séparée.
 
+### Relancer Chrome sans extensions
+
+Dans l'écran **Performance**, la carte Chrome ferme puis rouvre Chrome sans ses extensions, avec les mêmes onglets. Rien n'est désinstallé : elles reviennent à la prochaine ouverture normale. Si Chrome redevient fluide, désactivez les extensions une par une dans `chrome://extensions` pour trouver la coupable.
+
 ## Ce que l'app ne fait volontairement PAS
 - Toucher aux fichiers système (protégés par macOS, et inutile).
 - « Purger la RAM » : macOS gère la mémoire mieux que n'importe quel outil ; vider la RAM ralentit en fait le Mac juste après.

@@ -719,6 +719,7 @@ struct PerformanceView: View {
                 }
                 uptimeCard
                 RestartCard()
+                ChromeCard()
                 processCard
                 tipsCard
             }
