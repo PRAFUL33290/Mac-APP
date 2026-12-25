@@ -245,7 +245,7 @@ struct SmallRoundButton: View {
 // MARK: - Structure principale
 
 enum Page: String, CaseIterable, Identifiable {
-    case clean, large, memory, performance
+    case clean, large, memory, startup, performance
 
     var id: String { rawValue }
 
@@ -254,6 +254,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .clean: return "Nettoyage"
         case .large: return "Gros fichiers"
         case .memory: return "Mémoire vive"
+        case .startup: return "Démarrage"
         case .performance: return "Performance"
         }
     }
@@ -263,6 +264,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .clean: return "✨"
         case .large: return "📁"
         case .memory: return "🧠"
+        case .startup: return "🚀"
         case .performance: return "⚡️"
         }
     }
@@ -284,6 +286,8 @@ struct ContentView: View {
                     LargeFilesView()
                 } else if page == .memory {
                     MemoryView()
+                } else if page == .startup {
+                    StartupView()
                 } else {
                     PerformanceView()
                 }

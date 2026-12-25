@@ -25,13 +25,21 @@ macOS protège certains dossiers (Corbeille, sauvegardes iPhone). Pour que l'app
 **Réglages Système → Confidentialité et sécurité → Accès complet au disque → +** et ajoutez *Mac Nettoyeur*.
 Sans ça, l'app fonctionne quand même : elle affiche « Taille inconnue » et vide la Corbeille via le Finder.
 
-## 3. Les trois écrans
+## 3. Les écrans
 
 | Écran | Ce qu'il fait |
 |---|---|
 | **Nettoyage** | Caches, journaux, fichiers de développement (supprimés, ils se recréent seuls), vieux téléchargements et sauvegardes iPhone (mis à la Corbeille), vider la Corbeille. |
 | **Gros fichiers** | Liste les plus gros fichiers de votre dossier personnel. Vous choisissez, ils vont dans la Corbeille. |
+| **Démarrage** | Cherche ce qui rallonge la barre de chargement blanche (disque, pilotes, disques externes), désactive les programmes inutiles lancés au démarrage, et guide les réparations. |
 | **Performance** | Espace disque, mémoire et swap, durée depuis le dernier redémarrage, apps les plus gourmandes (avec bouton Quitter), redémarrage sans rouvrir les anciennes fenêtres. |
+
+### Accélérer la barre blanche du démarrage
+
+Dans l'écran **Démarrage** :
+- **Diagnostic** : branchement (interne ou externe, vitesse USB), état et type du disque, espace libre, pilotes ajoutés, disques externes branchés.
+- **Programmes lancés au démarrage** : décochez ceux dont vous n'avez pas besoin, puis « Appliquer » (mot de passe demandé). Rien n'est supprimé, recochez pour revenir en arrière. Gardez votre antivirus, votre VPN et vos sauvegardes si vous vous en servez.
+- **Réparer, dans l'ordre** : vérification du disque, disque de démarrage, mode sans échec, NVRAM (Mac Intel).
 
 ### Redémarrer sans rouvrir les anciennes fenêtres
 
