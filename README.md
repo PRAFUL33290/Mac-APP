@@ -37,7 +37,7 @@ Sans ça, l'app fonctionne quand même : elle affiche « Taille inconnue » et v
 ### Accélérer la barre blanche du démarrage
 
 Dans l'écran **Démarrage** :
-- **Diagnostic** : état et type du disque, espace libre, pilotes ajoutés, disques externes branchés.
+- **Diagnostic** : branchement (interne ou externe, vitesse USB), état et type du disque, espace libre, pilotes ajoutés, disques externes branchés.
 - **Programmes lancés au démarrage** : décochez ceux dont vous n'avez pas besoin, puis « Appliquer » (mot de passe demandé). Rien n'est supprimé, recochez pour revenir en arrière. Gardez votre antivirus, votre VPN et vos sauvegardes si vous vous en servez.
 - **Réparer, dans l'ordre** : vérification du disque, disque de démarrage, mode sans échec, NVRAM (Mac Intel).
 

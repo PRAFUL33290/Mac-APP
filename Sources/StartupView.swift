@@ -59,6 +59,7 @@ struct StartupView: View {
                     .disabled(model.busy)
             }
             if model.loaded {
+                linkRow
                 healthRow
                 kindRow
                 spaceRow
@@ -70,6 +71,24 @@ struct StartupView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(padding: 18)
+    }
+
+    private var linkRow: some View {
+        switch model.report.diskLink {
+        case .inside:
+            return FindingRow(level: .good, title: "macOS est sur le disque interne", detail: "C'est le branchement le plus rapide.")
+        case .slowUSB:
+            return FindingRow(level: .bad, title: "macOS est sur un disque externe, en USB lent",
+                              detail: "La connexion tourne en USB 2 : c'est très probablement la cause. Branchez le disque directement au Mac avec un câble de données USB 3. Ne le débranchez jamais quand le Mac est allumé.")
+        case .fastUSB:
+            return FindingRow(level: .warning, title: "macOS est sur un disque externe, en USB rapide",
+                              detail: "Le câble est bon. Vérifiez que ce disque est choisi comme disque de démarrage (étape 2). Ne le débranchez jamais quand le Mac est allumé.")
+        case .external:
+            return FindingRow(level: .warning, title: "macOS est sur un disque externe",
+                              detail: "Le démarrage dépend du câble et du port. Branchez-le directement au Mac, sans hub. Ne le débranchez jamais quand le Mac est allumé.")
+        case .unknown:
+            return FindingRow(level: .unknown, title: "Branchement du disque inconnu", detail: "macOS ne donne pas l'information.")
+        }
     }
 
     private var healthRow: some View {
@@ -95,7 +114,9 @@ struct StartupView: View {
             return FindingRow(level: .warning, title: "Fusion Drive (petit SSD + disque dur)",
                               detail: "Quand il se remplit, une partie de macOS est lue sur le disque dur, plus lent.")
         case .ssd:
-            return FindingRow(level: .good, title: "Disque SSD", detail: "Rapide : ce n'est pas lui qui limite le démarrage.")
+            return FindingRow(level: .good, title: "Disque SSD",
+                              detail: model.report.diskLink == .inside ? "Rapide : ce n'est sans doute pas lui qui limite le démarrage."
+                                                                       : "Rapide en lui-même, mais limité par son câble et son boîtier.")
         case .unknown:
             return FindingRow(level: .unknown, title: "Type de disque inconnu", detail: "macOS ne donne pas l'information.")
         }
@@ -124,7 +145,7 @@ struct StartupView: View {
     private var volumesRow: some View {
         let list = model.report.externalVolumes
         return FindingRow(level: list.isEmpty ? .good : .warning,
-                          title: list.isEmpty ? "Aucun disque externe" : "Disques externes : \(list.joined(separator: ", "))",
+                          title: list.isEmpty ? "Aucun autre disque externe" : "Autres disques externes : \(list.joined(separator: ", "))",
                           detail: list.isEmpty ? "Rien à attendre de ce côté."
                               : "macOS peut les attendre au démarrage. Éjectez-les, débranchez-les, puis redémarrez pour comparer.")
     }

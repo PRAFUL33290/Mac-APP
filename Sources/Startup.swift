@@ -14,11 +14,14 @@ struct StartupService: Identifiable {
 }
 
 enum DiskKind { case ssd, hardDrive, fusion, unknown }
+/// Branchement du disque qui contient macOS.
+enum DiskLink { case inside, slowUSB, fastUSB, external, unknown }
 enum DiskHealth { case good, failing, unknown }
 
 struct StartupReport {
     var diskKind = DiskKind.unknown
     var diskHealth = DiskHealth.unknown
+    var diskLink = DiskLink.unknown
     var services: [StartupService] = []
     var kernelExtensions: [String] = []
     var externalVolumes: [String] = []
@@ -31,10 +34,15 @@ enum StartupInfo {
 
     static func report() -> StartupReport {
         var r = StartupReport()
-        (r.diskKind, r.diskHealth) = startupDisk()
+        let root = diskutilInfo("/")
+        let startupDisks = physicalDisks(root)
+        let details = startupDisks.isEmpty ? [root] : startupDisks.sorted().map { diskutilInfo($0) }
+        r.diskKind = kind(of: details)
+        r.diskHealth = health(of: details)
+        r.diskLink = link(of: details, names: startupDisks)
         r.services = services()
         r.kernelExtensions = kernelExtensions()
-        r.externalVolumes = externalVolumes()
+        r.externalVolumes = externalVolumes(except: startupDisks)
         return r
     }
 
@@ -46,33 +54,59 @@ enum StartupInfo {
         return plist as? [String: Any] ?? [:]
     }
 
-    private static func startupDisk() -> (DiskKind, DiskHealth) {
-        let root = diskutilInfo("/")
-        // Avec APFS, « / » est un volume virtuel : on remonte aux disques physiques (deux pour un Fusion Drive).
-        let stores = (root["APFSPhysicalStores"] as? [[String: Any]] ?? [])
+    /// Avec APFS, un volume est virtuel : on remonte aux disques physiques, ex. « disk2 » (deux pour un Fusion Drive).
+    private static func physicalDisks(_ info: [String: Any]) -> Set<String> {
+        var names = (info["APFSPhysicalStores"] as? [[String: Any]] ?? [])
             .compactMap { $0["APFSPhysicalStore"] as? String }
-        let disks = stores.isEmpty ? [root] : stores.map { diskutilInfo($0) }
+        if names.isEmpty, let parent = info["ParentWholeDisk"] as? String { names = [parent] }
+        return Set(names.compactMap { name in
+            name.range(of: "^disk[0-9]+", options: .regularExpression).map { String(name[$0]) }
+        })
+    }
 
+    private static func kind(of disks: [[String: Any]]) -> DiskKind {
         let solid = disks.compactMap { $0["SolidState"] as? Bool }
-        let kind: DiskKind
-        if solid.isEmpty {
-            kind = .unknown
-        } else if solid.contains(true) && solid.contains(false) {
-            kind = .fusion
-        } else {
-            kind = solid[0] ? .ssd : .hardDrive
-        }
+        if solid.isEmpty { return .unknown }
+        if solid.contains(true) && solid.contains(false) { return .fusion }
+        return solid[0] ? .ssd : .hardDrive
+    }
 
+    private static func health(of disks: [[String: Any]]) -> DiskHealth {
         let smart = disks.compactMap { $0["SMARTStatus"] as? String }
-        let health: DiskHealth
-        if smart.contains(where: { $0.lowercased().contains("fail") }) {
-            health = .failing
-        } else if smart.count == disks.count && smart.allSatisfy({ $0 == "Verified" }) {
-            health = .good
-        } else {
-            health = .unknown
+        if smart.contains(where: { $0.lowercased().contains("fail") }) { return .failing }
+        return smart.count == disks.count && smart.allSatisfy({ $0 == "Verified" }) ? .good : .unknown
+    }
+
+    private static func link(of disks: [[String: Any]], names: Set<String>) -> DiskLink {
+        let inside = disks.compactMap { $0["Internal"] as? Bool }
+        if inside.isEmpty { return .unknown }
+        if !inside.contains(false) { return .inside }
+        guard disks.contains(where: { $0["BusProtocol"] as? String == "USB" }) else { return .external }
+        let output = SystemInfo.run("/usr/sbin/system_profiler", ["SPUSBDataType", "-json"])
+        let json = try? JSONSerialization.jsonObject(with: Data(output.utf8), options: [])
+        switch usbSpeed(of: names, in: json ?? [:]) {
+        case "low_speed", "full_speed", "high_speed": return .slowUSB   // USB 1 et 2 : 480 Mbit/s au plus
+        case .some(let speed) where speed.hasPrefix("super_speed"): return .fastUSB
+        default: return .external
         }
-        return (kind, health)
+    }
+
+    /// Cherche, dans l'arbre des appareils USB, celui qui contient le disque, et donne sa vitesse.
+    static func usbSpeed(of disks: Set<String>, in node: Any) -> String? {
+        if let list = node as? [Any] {
+            for child in list {
+                if let speed = usbSpeed(of: disks, in: child) { return speed }
+            }
+        } else if let device = node as? [String: Any] {
+            let media = device["Media"] as? [[String: Any]] ?? []
+            if media.contains(where: { disks.contains($0["bsd_name"] as? String ?? "") }) {
+                return device["device_speed"] as? String
+            }
+            for key in ["SPUSBDataType", "_items"] {
+                if let children = device[key], let speed = usbSpeed(of: disks, in: children) { return speed }
+            }
+        }
+        return nil
     }
 
     // MARK: Programmes lancés avant l'ouverture de session
@@ -150,7 +184,8 @@ enum StartupInfo {
             .sorted()
     }
 
-    private static func externalVolumes() -> [String] {
+    /// Le disque de démarrage est exclu : il ne faut surtout pas conseiller de le débrancher.
+    private static func externalVolumes(except startupDisks: Set<String>) -> [String] {
         let keys: [URLResourceKey] = [.volumeNameKey, .volumeIsInternalKey, .volumeIsLocalKey, .volumeIsReadOnlyKey]
         let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys,
                                                          options: [.skipHiddenVolumes]) ?? []
@@ -158,7 +193,8 @@ enum StartupInfo {
             guard url.path.hasPrefix("/Volumes/"),
                   let v = try? url.resourceValues(forKeys: Set(keys)),
                   v.volumeIsInternal == false, v.volumeIsLocal == true,
-                  v.volumeIsReadOnly == false else { return nil }   // ignore les images disque (.dmg)
+                  v.volumeIsReadOnly == false,   // ignore les images disque (.dmg)
+                  physicalDisks(diskutilInfo(url.path)).isDisjoint(with: startupDisks) else { return nil }
             return v.volumeName ?? url.lastPathComponent
         }
     }
